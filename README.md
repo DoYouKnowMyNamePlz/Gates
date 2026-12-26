@@ -1,3 +1,6 @@
+<img width="449" height="279" alt="Example" src="https://github.com/user-attachments/assets/bae4eb4b-b99e-4ecb-bb85-784a4723e206" />
+
+
 **Gates for KDE**
 
 Gates adds grouped, titled desktop icon areas to KDE Plasma 6, inside plasmashell, with real Plasma desktop icons and widgets.
