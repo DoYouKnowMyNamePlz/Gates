@@ -1,17 +1,17 @@
 # Gates for KDE
 
-**Gates** adds grouped, titled desktop icon areas to KDE Plasma 6 —
+**Gates** adds grouped, titled desktop icon areas to KDE Plasma 6 
 natively, inside `plasmashell`, with real Plasma desktop icons and widgets.
 
-Created by **DoYouKnowMyNamePlz (Derp)**.
+Created by **DoYouKnowMyNamePlz**.
 
 ## Features
 
 - **Gate panels** behind real Plasma desktop icons, with a title bar, translucent
   fill, accent border, and color choice.
 - **Move and resize freely**
-  - Drag a gate by its title bar; it snaps to Plasma's icon grid.
-  - Resize from **any corner or edge** — top-left, top-right, bottom-left,
+  - Drag a gate by its title bar, it snaps to Plasma's icon grid.
+  - Resize from **any corner or edge** top-left, top-right, bottom-left,
     bottom-right, plus the top, bottom, left, and right edges.
   - Corner resize squares stay hidden until you hover over the gate.
   - Sizes snap to whole columns and rows so icons always line up.
@@ -24,9 +24,9 @@ Created by **DoYouKnowMyNamePlz (Derp)**.
 - **Gate menu** (right-click title bar or empty gate area):
   - Rename (inline editor)
   - Color palette
-  - **Opacity…** — inline slider from **1% to 100%** with live preview
-  - **Hide title / Show title** — clean titleless gate; the transparent title
-    band still lets you drag or right-click the gate
+  - **Opacity…** inline slider from **1% to 100%** with live preview
+  - **Hide title / Show title** clean titleless gate, the transparent title
+    band still lets you drag or right click the gate
   - Lock / unlock (locks gate position, resizing, and icon membership)
   - Resize ± column/row
   - Add desktop icon, Snap icons, Remove gate
@@ -84,7 +84,7 @@ kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates
 
 ## Use
 
-1. Right-click empty desktop → **New Gate** (a new gate appears in the middle).
+1. Right click empty desktop → **New Gate** (a new gate appears in the middle).
 2. Drag the **title bar** to move the gate; drag **any corner or edge** to resize.
 3. Drag desktop icons into the gate, or right-click the gate → **Add desktop icon…**.
 4. Right-click the gate title bar to rename, change color/opacity, hide/show the
@@ -156,7 +156,7 @@ gates-kde/
 
 ## Credits & license
 
-- **Author:** DoYouKnowMyNamePlz (Derp)
+- **Author:** DoYouKnowMyNamePlz
 - **License:** GPL-2.0-or-later (see [LICENSE](LICENSE))
 
 Gates is derived from KDE Plasma's desktop containment and Folder View
