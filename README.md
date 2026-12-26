@@ -11,6 +11,7 @@ Created by DoYouKnowMyNamePlz.
   - Resize from any corner or edge.
   - Sizes snap to whole columns and rows so icons line up.
   - Use the gate menu → Resize… for ±1 column/row.
+
 **Icons belong to their gate**
   - Drag icons from the desktop or between gates.
   - Icons lay out left → right, wrap down, and stay at the top of the gate.
