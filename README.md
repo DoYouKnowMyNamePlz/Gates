@@ -137,23 +137,7 @@ Creates in `dist/`:
 - `com.github.DoYouKnowMyNamePlz.gates-0.2.0.kpackage.tar.gz` — KPackage archive
   for `kpackagetool6` / KDE Store
 - `SHA256SUMS`
-
-## Project layout
-
-```text
-gates-kde/
-├── install.sh                              # install / activate / revert / uninstall
-├── package.sh                              # build release archives
-├── LICENSE                                 # GPL-2.0-or-later
-└── plasma-containment/
-    ├── configure-gates.py                  # optional sample layout helper
-    └── com.github.DoYouKnowMyNamePlz.gates/
-        ├── metadata.json
-        └── contents/
-            ├── config/
-            └── ui/                         # GateLayer.qml, main.qml, FolderView*.qml, ...
-```
-
+- 
 ## Credits & license
 
 - **Author:** DoYouKnowMyNamePlz
