@@ -16,6 +16,7 @@ Created by DoYouKnowMyNamePlz.
   - Drag icons from the desktop or between gates.
   - Icons lay out left → right, wrap down, and stay at the top of the gate.
   - Right click a gate → "Add desktop icon" to assign icons without dragging.
+
 **Gate menu (right click title bar or empty gate area)**
   - Rename
   - Color palette
@@ -24,10 +25,12 @@ Created by DoYouKnowMyNamePlz.
   - Lock / unlock
   - Resize ± column/row
   - Add desktop icon, Snap icons, Remove gate
+
 **Desktop menu**
   - New Gate, Snap icons into gates, Quick Hide/Show, Remove Gate
   - Quick Hide: double click empty desktop to hide/show all gates and icons.
   - Keeps Plasma native: widgets, panels, .desktop launching, KIO drag and drop, thumbnails, and existing ~/Desktop files stay untouched.
+
 
 **Requirements**
 - KDE Plasma 6 (tested on Plasma 6.8.4, Wayland, Qt 6.12.1)
