@@ -1,16 +1,25 @@
-<img width="1142" height="606" alt="ColorAndOpacity" src="https://github.com/user-attachments/assets/cf092ef4-305c-4b63-8062-fa10431b9079" />
+<p align="center">
+  <img src="Icon.png" width="160" alt="Gates for KDE icon">
+</p>
 
-<img width="1093" height="570" alt="DoubleClick" src="https://github.com/user-attachments/assets/60d68700-036d-4068-9805-3ce758c3ec08" />
+<h1 align="center">Gates for KDE</h1>
 
-<img width="1369" height="948" alt="Creation" src="https://github.com/user-attachments/assets/3a8f1197-7696-431f-97a0-d4453f47b1eb" />
-
-
-
-**Gates for KDE**
+<p align="center">
+  <a href="https://store.kde.org/p/2385456/"><img src="https://img.shields.io/badge/KDE%20Store-Download%20Gates%20for%20KDE-1d99f3?style=for-the-badge" alt="Download Gates for KDE on KDE Store"></a>
+  <a href="https://github.com/DoYouKnowMyNamePlz/Gates/releases/latest"><img src="https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases"></a>
+</p>
 
 Gates adds grouped, titled desktop icon areas to KDE Plasma 6, inside plasmashell, with real Plasma desktop icons and widgets.
 
-Created by DoYouKnowMyNamePlz.
+Created by DoYouKnowMyNamePlz (Derp).
+
+**Demos**
+
+<img width="1142" height="606" alt="Color and opacity demo" src="ColorAndOpacity.gif" />
+
+<img width="1093" height="570" alt="Double click demo" src="DoubleClick.gif" />
+
+<img width="1369" height="948" alt="Gate creation demo" src="Creation.gif" />
 
 **Features**
 - Gate panels behind real Plasma desktop icons, with a title bar, translucent fill, accent border, and color choice.
@@ -49,21 +58,29 @@ Created by DoYouKnowMyNamePlz.
 
 **Install**
 
+**KDE Store:** [Get Gates for KDE](https://store.kde.org/p/2385456/)
+
 From a GitHub checkout:
-git clone https://github.com/DoYouKnowMyNamePlz/gates-kde.git
-cd gates-kde
+```bash
+git clone https://github.com/DoYouKnowMyNamePlz/Gates.git
+cd Gates
 ./install.sh
+```
 
 From a release archive:
+```bash
 tar -xzf gates-kde-0.2.0.tar.gz
 cd gates-kde-0.2.0
 ./install.sh
+```
 
-./install.sh installs the KPackage, switches your desktop containment to Gates, and restarts plasmashell. Your previous desktop config is backed up first.
+`./install.sh` installs the KPackage, switches your desktop containment to Gates, and restarts plasmashell. Your previous desktop config is backed up first.
 
-Manual / KDE Store package:
+Manual KPackage install (run from the extracted source archive):
+```bash
 kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates-0.2.0.kpackage.tar.gz
 ./install.sh --activate
+```
 
 **How to Use**
 1. Right click empty desktop → New Gate.
@@ -73,28 +90,36 @@ kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates
 5. Double click empty desktop to Quick Hide; double-click again to show everything.
 
 Optional starter layout:
+```bash
 python3 plasma-containment/configure-gates.py --starter --apply
+```
 
-Revert / uninstall
+Revert / uninstall:
+```bash
 ./install.sh --deactivate   # restore desktop containment backup
 ./install.sh --uninstall    # deactivate and remove the installed KPackage
 ./install.sh --status       # show package / activation / backup status
+```
 
 Backups are stored at:
+```
 ~/.config/gates-kde/plasma-appletsrc.before-activation.backup
+```
 
-Gate data lives in Plasma's own config (~/.config/plasma-org.kde.plasma.desktop-appletsrc).
+Gate data lives in Plasma's own config (`~/.config/plasma-org.kde.plasma.desktop-appletsrc`).
 
-Build release archives
+Build release archives:
+```bash
 ./package.sh
+```
 
-Creates in dist/:
-- gates-kde-0.2.0.tar.gz — full source archive
-- com.github.DoYouKnowMyNamePlz.gates-0.2.0.kpackage.tar.gz — KPackage archive
-- SHA256SUMS
+Creates in `dist/`:
+- `gates-kde-0.2.0.tar.gz` — full source archive
+- `com.github.DoYouKnowMyNamePlz.gates-0.2.0.kpackage.tar.gz` — KPackage archive
+- `SHA256SUMS`
 
 **Credits & license**
-- Author: DoYouKnowMyNamePlz
+- Author: DoYouKnowMyNamePlz (Derp)
 - License: GPL-2.0-or-later
 
 ***Gates is derived from KDE Plasma's desktop containment and Folder View. It is an independent project and is not affiliated with or endorsed by KDE e.V.***
