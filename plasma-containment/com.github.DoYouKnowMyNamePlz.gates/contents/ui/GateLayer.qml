@@ -30,6 +30,47 @@ Item {
     property bool quickHidden: Plasmoid.configuration.gatesQuickHide
     property var gates: []
     property var iconEntries: []
+
+    // Live desktop entries for the "Add desktop icon..." menu.
+    // Built from the active FolderModel so it works without manual config.
+    Instantiator {
+        id: iconCollector
+        model: (gateLayer.view && gateLayer.view.model) ? gateLayer.view.model : null
+        delegate: QtObject {
+            required property var model
+            readonly property string label: String((model && (model.display || model.name || model.fileName)) || "")
+            readonly property string iconUrl: (model && model.url) ? String(model.url) : ((model && model.fileUrl) ? String(model.fileUrl) : "")
+        }
+        onObjectAdded: gateLayer._iconModelDirty = true
+        onObjectRemoved: gateLayer._iconModelDirty = true
+    }
+    property bool _iconModelDirty: true
+
+    function refreshIconEntries() {
+        const v = view;
+        const m = v ? v.model : null;
+        if (!m) return; // keep existing/config list until the desktop model is ready
+
+        const items = [];
+        const seen = {};
+        for (let i = 0; i < iconCollector.count; i++) {
+            const o = iconCollector.objectAt(i);
+            if (!o || !o.iconUrl) continue;
+            const key = canonUrl(o.iconUrl);
+            if (!key || seen[key]) continue;
+            seen[key] = true;
+            items.push({label: o.label || o.iconUrl.split("/").pop() || o.iconUrl, url: o.iconUrl});
+        }
+        // Only replace the list when we actually observed model entries (or the
+        // model is ready and genuinely empty). iconCollector may lag one tick.
+        if (items.length === 0 && iconCollector.count === 0 && m.count > 0) return;
+
+        items.sort((a, b) => a.label.localeCompare(b.label));
+        iconEntries = items;
+        _iconModelDirty = false;
+        // Keep config in sync for compatibility/manual workflows.
+        try { Plasmoid.configuration.gatesIconList = JSON.stringify(items); } catch (e) {}
+    }
     property bool snapping: false
     property bool snapScheduled: false
     property int renamingGate: -1
@@ -1415,6 +1456,12 @@ Item {
                 QQC2.Menu {
                     id: addIconMenu
                     title: "Add desktop icon…"
+                    onAboutToShow: gateLayer.refreshIconEntries()
+                    QQC2.MenuItem {
+                        visible: gateLayer.iconEntries.length === 0
+                        enabled: false
+                        text: "No desktop icons found"
+                    }
                     Repeater {
                         model: gateLayer.iconEntries
                         QQC2.MenuItem {
