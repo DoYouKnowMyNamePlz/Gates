@@ -1,4 +1,9 @@
-<img width="449" height="279" alt="Example" src="https://github.com/user-attachments/assets/bae4eb4b-b99e-4ecb-bb85-784a4723e206" />
+<img width="1142" height="606" alt="ColorAndOpacity" src="https://github.com/user-attachments/assets/cf092ef4-305c-4b63-8062-fa10431b9079" />
+
+<img width="1093" height="570" alt="DoubleClick" src="https://github.com/user-attachments/assets/60d68700-036d-4068-9805-3ce758c3ec08" />
+
+<img width="1369" height="948" alt="Creation" src="https://github.com/user-attachments/assets/3a8f1197-7696-431f-97a0-d4453f47b1eb" />
+
 
 
 **Gates for KDE**
