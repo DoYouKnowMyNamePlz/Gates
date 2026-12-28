@@ -69,8 +69,8 @@ cd Gates
 
 From a release archive:
 ```bash
-tar -xzf gates-kde-0.2.1.tar.gz
-cd gates-kde-0.2.1
+tar -xzf gates-kde-0.2.2.tar.gz
+cd gates-kde-0.2.2
 ./install.sh
 ```
 
@@ -78,7 +78,7 @@ cd gates-kde-0.2.1
 
 Manual KPackage install (run from the extracted source archive):
 ```bash
-kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates-0.2.1.kpackage.tar.gz
+kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates-0.2.2.kpackage.tar.gz
 ./install.sh --activate
 ```
 
@@ -114,8 +114,8 @@ Build release archives:
 ```
 
 Creates in `dist/`:
-- `gates-kde-0.2.1.tar.gz` — full source archive
-- `com.github.DoYouKnowMyNamePlz.gates-0.2.1.kpackage.tar.gz` — KPackage archive
+- `gates-kde-0.2.2.tar.gz` — full source archive
+- `com.github.DoYouKnowMyNamePlz.gates-0.2.2.kpackage.tar.gz` — KPackage archive
 - `SHA256SUMS`
 
 **Credits & license**

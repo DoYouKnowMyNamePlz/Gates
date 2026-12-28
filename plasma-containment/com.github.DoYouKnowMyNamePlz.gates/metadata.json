@@ -126,16 +126,16 @@
                 "Name[zh_TW]": "Eike Hein"
             }
         ],
-        "BugReportUrl": "https://github.com/DoYouKnowMyNamePlz/gates-kde/issues",
+        "BugReportUrl": "https://github.com/DoYouKnowMyNamePlz/Gates/issues",
         "Category": "Containments",
         "EnabledByDefault": true,
         "Icon": "folder",
         "Id": "com.github.DoYouKnowMyNamePlz.gates",
         "License": "GPL-2.0-or-later",
-        "Website": "https://github.com/DoYouKnowMyNamePlz/gates-kde",
+        "Website": "https://github.com/DoYouKnowMyNamePlz/Gates",
         "Name": "Gates for KDE",
         "Description": "Grouped, titled desktop icon areas for KDE Plasma 6",
-        "Version": "0.2.1"
+        "Version": "0.2.2"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-ContainmentType": "Desktop"
