@@ -844,6 +844,7 @@ Item {
                     objectName: "titleMouse"
                     anchors.fill: parent
                     enabled: gateLayer.renamingGate !== gateItem.index
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     drag.target: gateItem.isLocked ? resizeGrabProxy : gateItem
                     drag.axis: Drag.XAndYAxis
                     drag.threshold: 3
@@ -851,8 +852,8 @@ Item {
                     cursorShape: gateItem.isLocked ? Qt.ForbiddenCursor : Qt.OpenHandCursor
                     onPressed: mouse => {
                         if (mouse.button === Qt.RightButton) {
-                            const gp = titleMouse.mapToGlobal(Qt.point(mouse.x, mouse.y));
-                            gateMenu.popup(gp.x, gp.y);
+                            const pt = titleMouse.mapToItem(gateItem, mouse.x, mouse.y);
+                            gateMenu.popup(gateItem, pt.x, pt.y);
                         }
                     }
                     onReleased: mouse => {
@@ -942,8 +943,11 @@ Item {
                             mouse.accepted = false;
                             return;
                         }
-                        const gp = bodyMouse.mapToGlobal(Qt.point(mouse.x, mouse.y));
-                        gateMenu.popup(gp.x, gp.y);
+                        // Popup positions are relative to the menu's parent item
+                        // (gateItem), so map the click into gateItem coordinates
+                        // instead of passing global screen coordinates.
+                        const ptClick = bodyMouse.mapToItem(gateItem, mouse.x, mouse.y);
+                        gateMenu.popup(gateItem, ptClick.x, ptClick.y);
                     }
                 }
             }
