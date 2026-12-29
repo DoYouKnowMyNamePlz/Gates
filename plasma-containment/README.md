@@ -12,7 +12,6 @@ and desktop widgets remain native Plasma behaviour.
   - `gatesJson`: gate geometry, title, color, opacity, lock, title visibility
     (`showTitle`), scroll row, icons.
   - `gatesQuickHide`: Quick Hide state.
-  - `gatesIconList`: desktop entries used by **Add desktop icon…**.
 - `contents/ui/GateLayer.qml` — gate geometry, membership, snapping, menus,
   inline rename, opacity slider, wheel scrolling, corner/edge resizing.
 - `contents/ui/main.qml` — containment root, background + chrome layers,

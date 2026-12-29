@@ -21,6 +21,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtCore
 import org.kde.plasma.plasmoid
+import org.kde.private.desktopcontainment.folder as Folder
 
 Item {
     id: gateLayer
@@ -29,48 +30,6 @@ Item {
     property var view: null
     property bool quickHidden: Plasmoid.configuration.gatesQuickHide
     property var gates: []
-    property var iconEntries: []
-
-    // Live desktop entries for the "Add desktop icon..." menu.
-    // Built from the active FolderModel so it works without manual config.
-    Instantiator {
-        id: iconCollector
-        model: (gateLayer.view && gateLayer.view.model) ? gateLayer.view.model : null
-        delegate: QtObject {
-            required property var model
-            readonly property string label: String((model && (model.display || model.name || model.fileName)) || "")
-            readonly property string iconUrl: (model && model.url) ? String(model.url) : ((model && model.fileUrl) ? String(model.fileUrl) : "")
-        }
-        onObjectAdded: gateLayer._iconModelDirty = true
-        onObjectRemoved: gateLayer._iconModelDirty = true
-    }
-    property bool _iconModelDirty: true
-
-    function refreshIconEntries() {
-        const v = view;
-        const m = v ? v.model : null;
-        if (!m) return; // keep existing/config list until the desktop model is ready
-
-        const items = [];
-        const seen = {};
-        for (let i = 0; i < iconCollector.count; i++) {
-            const o = iconCollector.objectAt(i);
-            if (!o || !o.iconUrl) continue;
-            const key = canonUrl(o.iconUrl);
-            if (!key || seen[key]) continue;
-            seen[key] = true;
-            items.push({label: o.label || o.iconUrl.split("/").pop() || o.iconUrl, url: o.iconUrl});
-        }
-        // Only replace the list when we actually observed model entries (or the
-        // model is ready and genuinely empty). iconCollector may lag one tick.
-        if (items.length === 0 && iconCollector.count === 0 && m.count > 0) return;
-
-        items.sort((a, b) => a.label.localeCompare(b.label));
-        iconEntries = items;
-        _iconModelDirty = false;
-        // Keep config in sync for compatibility/manual workflows.
-        try { Plasmoid.configuration.gatesIconList = JSON.stringify(items); } catch (e) {}
-    }
     property bool snapping: false
     property bool snapScheduled: false
     property int renamingGate: -1
@@ -78,6 +37,14 @@ Item {
     property int opacityGate: -1
     property real opacityDraft: 0.22
     property int titleHeight: 28
+    // Live drag reorder state (icons inside a gate shift while dragging).
+    property bool liveDragActive: false
+    property int liveDragGate: -1
+    property var liveDragUrls: []
+    property var liveDragOriginalIcons: null
+    // Plasma's FolderModel populates asynchronously; bumping this revision
+    // re-evaluates delegate overflow/scroll bindings once icons are available.
+    property int modelRevision: 0
 
     function beginRename(index) {
         const f = gates[index];
@@ -139,14 +106,44 @@ Item {
     readonly property int snapGrid: 8
     readonly property var gatePalette: ["#3daee9", "#27ae60", "#e67e22", "#9b59b6", "#e74c3c"]
 
+    // Desktop icons are exposed by Plasma's FolderModel as `desktop:/Name`
+    // URLs while drags/config may carry `file:///.../Desktop/Name` URLs.
+    // Normalize both forms (and directory trailing slashes) to one identity.
+    readonly property string desktopFileRoot: {
+        let path = "";
+        try {
+            path = String(StandardPaths.writableLocation(StandardPaths.DesktopLocation) || "");
+        } catch (e) {
+            path = "";
+        }
+        if (!path) return "";
+        let root = path.startsWith("file://") ? path : ("file://" + path);
+        while (root.length > "file:///".length && root.endsWith("/")) root = root.slice(0, -1);
+        return root;
+    }
+
     function canonUrl(u) {
         if (u === undefined || u === null) return "";
-        const s = String(u);
+        let s = String(u);
         try {
-            return decodeURIComponent(s);
-        } catch (e) {
-            return s;
+            s = decodeURIComponent(s);
+        } catch (e) {}
+        if (s.startsWith("desktop:/")) {
+            let rel = s.slice("desktop:/".length);
+            while (rel.endsWith("/")) rel = rel.slice(0, -1);
+            return "desktop:/" + rel;
         }
+        const root = desktopFileRoot;
+        if (root && (s === root || s.startsWith(root + "/"))) {
+            let rel = s.slice(root.length);
+            while (rel.startsWith("/")) rel = rel.slice(1);
+            while (rel.endsWith("/")) rel = rel.slice(0, -1);
+            return "desktop:/" + rel;
+        }
+        if (s.startsWith("file://") && s.length > "file:///".length) {
+            while (s.endsWith("/")) s = s.slice(0, -1);
+        }
+        return s;
     }
 
     function sameUrl(a, b) {
@@ -208,12 +205,6 @@ Item {
             gates = [];
         }
         normalizeGateGeometry(view ? view.cellWidth : 112, view ? view.cellHeight : 123);
-        try {
-            const icons = JSON.parse(Plasmoid.configuration.gatesIconList || "[]");
-            iconEntries = Array.isArray(icons) ? icons : [];
-        } catch (e) {
-            iconEntries = [];
-        }
     }
 
     function toggleQuickHide() {
@@ -482,27 +473,175 @@ Item {
         return target;
     }
 
-    function addIconToGate(index, urlString) {
-        const f = gates[index];
-        if (!f || !urlString) return;
-        const key = canonUrl(urlString);
-        if (!f.icons) f.icons = [];
-        for (let fi = 0; fi < gates.length; ++fi) {
-            if (fi !== index && gates[fi].locked && gateHasIcon(gates[fi], urlString)) {
-                return; // never take an icon out of a locked gate
+    /** Live drag-over reorder: while a gate icon is dragged inside its own
+     *  gate, insert it at the hovered cell (left/before vs right/after half)
+     *  and shift the other visible icons out of the way. */
+    function liveDragOver(x, y, rawUrls) {
+        if (!rawUrls || !rawUrls.length || !view) return;
+        const pos = view.positioner;
+        if (!pos) return;
+        const target = gateAt(x, y);
+        if (target < 0 || target >= gates.length) return;
+        const f = gates[target];
+        if (!f || f.locked) return;
+
+        const dragCanon = {};
+        const dragIds = [];
+        for (let i = 0; i < rawUrls.length; ++i) {
+            const id = canonUrl(rawUrls[i]);
+            if (!dragCanon[id]) {
+                dragCanon[id] = true;
+                dragIds.push(id);
             }
         }
-        for (let fi = 0; fi < gates.length; ++fi) {
-            if (fi !== index && gates[fi].icons) {
-                gates[fi].icons = gates[fi].icons.filter(k => canonUrl(k) !== key);
-            }
-        }
-        if (!f.icons.some(k => canonUrl(k) === key)) f.icons.push(urlString); // append at end
+        const icons = f.icons || [];
+        const isMember = dragIds.every(id => icons.some(k => canonUrl(k) === id));
+        if (!isMember) return;
+
         const g = geomFor(f);
-        if (g.cols && g.rows) {
-            const n = validIconCount(f);
-            if (n > g.cols * g.rows) f.scrollRow = Math.max(0, Math.ceil(n / g.cols) - g.rows);
+        if (!g.cols || !g.rows || !g.slots.length) return;
+
+        const relX = x - f.x;
+        const relY = y - f.y;
+        if (relX < 0 || relX >= f.w || relY < 0 || relY >= f.h) return;
+        const col = Math.max(0, Math.min(g.cols - 1, Math.floor(relX / g.cw)));
+        const row = Math.max(0, Math.min(g.rows - 1, Math.floor(relY / g.ch)));
+        const rightHalf = (relX - col * g.cw) >= (g.cw / 2);
+        const boundary = row * g.cols + col + (rightHalf ? 1 : 0);
+
+        const slotIndex = {};
+        for (let si = 0; si < g.slots.length; ++si) slotIndex[g.slots[si]] = si;
+
+        const capacity = g.cols * g.rows;
+        const validCount = validIconCount(f);
+        const overflow = validCount > capacity;
+        const maxScroll = Math.max(0, Math.ceil(validCount / g.cols) - g.rows);
+        const srow = Math.max(0, Math.min(Number(f.scrollRow) || 0, maxScroll));
+        const startIdx = overflow ? srow * g.cols : 0;
+        const endIdx = overflow ? Math.min(icons.length, startIdx + capacity) : icons.length;
+        const prefix = icons.slice(0, startIdx);
+        const windowIcons = icons.slice(startIdx, endIdx);
+        const suffix = icons.slice(endIdx);
+
+        const draggedRaw = [];
+        const windowRest = [];
+        for (let i = 0; i < windowIcons.length; ++i) {
+            const k = windowIcons[i];
+            if (dragCanon[canonUrl(k)]) draggedRaw.push(k);
+            else windowRest.push(k);
         }
+        if (!draggedRaw.length) return;
+
+        windowRest.sort((a, b) => {
+            const sa = slotIndex[pos.indexForUrl(a)];
+            const sb = slotIndex[pos.indexForUrl(b)];
+            return (sa === undefined ? 1e9 : sa) - (sb === undefined ? 1e9 : sb);
+        });
+
+        let insertPos = 0;
+        for (let i = 0; i < windowRest.length; ++i) {
+            const si = slotIndex[pos.indexForUrl(windowRest[i])];
+            if (si !== undefined && si < boundary) insertPos++;
+        }
+        const newWindow = windowRest.slice(0, insertPos).concat(draggedRaw, windowRest.slice(insertPos));
+        const newIcons = prefix.concat(newWindow, suffix);
+
+        let changed = newIcons.length !== icons.length;
+        if (!changed) {
+            for (let i = 0; i < newIcons.length; ++i) {
+                if (newIcons[i] !== icons[i]) { changed = true; break; }
+            }
+        }
+        if (!liveDragActive) liveDragOriginalIcons = icons.slice();
+        liveDragActive = true;
+        liveDragGate = target;
+        liveDragUrls = dragIds;
+        if (!changed) return;
+        f.icons = newIcons;
+        scheduleSnap();
+    }
+
+    /** Called from main.qml onIconsMoved when the dragged icon is dropped.
+     *  Returns true if the live reorder should be kept as-is. */
+    function finishLiveDrag(urls, resolvedTarget) {
+        if (!liveDragActive) return false;
+        const gateIdx = liveDragGate;
+        liveDragActive = false;
+        liveDragGate = -1;
+        liveDragUrls = [];
+        liveDragOriginalIcons = null;
+        const target = Number(resolvedTarget);
+        if (gateIdx < 0 || gateIdx !== target || target < 0 || target >= gates.length) return false;
+        const f = gates[target];
+        if (!f) return false;
+        for (let i = 0; i < urls.length; ++i) {
+            if (!(f.icons || []).some(k => sameUrl(k, urls[i]))) return false;
+        }
+        save();
+        scheduleSnap();
+        return true;
+    }
+
+    /** Revert an in-progress live reorder (e.g. drag canceled/left the view). */
+    function cancelLiveDrag() {
+        if (!liveDragActive) return;
+        const gateIdx = liveDragGate;
+        const original = liveDragOriginalIcons;
+        liveDragActive = false;
+        liveDragGate = -1;
+        liveDragUrls = [];
+        liveDragOriginalIcons = null;
+        if (gateIdx >= 0 && gateIdx < gates.length && original) {
+            gates[gateIdx].icons = original;
+            scheduleSnap();
+        }
+    }
+
+    /** Live drag push/reorder: compact gate members into their visible slots in
+     *  the order implied by Plasma's current spatial cell positions. Called on
+     *  every FolderModel.onMove so icons shift continuously as the dragged icon
+     *  passes the left/right side of existing icons, and scrolls/overflows stay
+     *  inside the gate. */
+    function reorderFromCells(urls, dropX, dropY, resolvedTarget) {
+        const pos = view ? view.positioner : null;
+        if (!pos || !urls || !urls.length) return;
+        let target = (resolvedTarget === undefined || resolvedTarget === null)
+            ? gateAt(dropX, dropY) : Number(resolvedTarget);
+        if (target < 0 || target >= gates.length) return;
+        const f = gates[target];
+        if (!f || f.locked) return;
+        const g = geomFor(f);
+        if (!g.cols || !g.rows || !g.slots.length) return;
+        const slotIndex = {};
+        for (let i = 0; i < g.slots.length; ++i) slotIndex[g.slots[i]] = i;
+
+        const dragged = {};
+        for (let i = 0; i < urls.length; ++i) dragged[canonUrl(urls[i])] = true;
+
+        const valid = (f.icons || []).filter(u => pos.indexForUrl(u) !== -1);
+        const capacity = g.slots.length;
+        const cols = g.cols;
+        const rows = g.rows;
+        const overflow = valid.length > capacity;
+        const maxScroll = Math.max(0, Math.ceil(valid.length / cols) - rows);
+        const srow = Math.max(0, Math.min(Number(f.scrollRow) || 0, maxScroll));
+        const startIdx = overflow ? srow * cols : 0;
+
+        const prefix = valid.slice(0, startIdx);
+        const windowIcons = valid.slice(startIdx, startIdx + capacity);
+        const suffix = valid.slice(startIdx + capacity);
+
+        // All visible-window icons (including the dragged ones) share the gate's
+        // cell range. Sorting by current Positioner cell gives live push/reorder
+        // depending on which side of each neighbor the pointer is on.
+        windowIcons.sort((a, b) => {
+            const ca = pos.indexForUrl(a);
+            const cb = pos.indexForUrl(b);
+            return (ca === -1 ? 1e9 : ca) - (cb === -1 ? 1e9 : cb);
+        });
+
+        f.icons = prefix.concat(windowIcons, suffix);
+        f.scrollRow = overflow ? srow : 0;
         save();
         scheduleSnap();
     }
@@ -722,9 +861,24 @@ Item {
             view.view.forceLayout();
         }
         hiddenUrlsChanged(hidden);
+        modelRevision++;
         snapping = false;
-        if (moveCount) console.log("GATES_SNAP moved=" + moveCount + " hidden=" + Object.keys(hidden).length);
         return moveCount;
+    }
+
+    Timer {
+        id: readyBumpTimer
+        interval: 600
+        repeat: false
+        onTriggered: {
+            gateLayer.modelRevision++;
+            if (gateLayer.layerMode === "chrome") gateLayer.scheduleSnap();
+        }
+    }
+    Connections {
+        target: view ? view.positioner : null
+        ignoreUnknownSignals: true
+        function onModelReset() { readyBumpTimer.restart(); }
     }
 
     Component.onCompleted: load()
@@ -734,8 +888,16 @@ Item {
             load();
             if (layerMode === "chrome") scheduleSnap();
         }
-        function onGatesIconListChanged() { load(); }
         function onGatesQuickHideChanged() { quickHidden = Plasmoid.configuration.gatesQuickHide; }
+    }
+    Connections {
+        target: view
+        ignoreUnknownSignals: true
+        function onStatusChanged() {
+            // FolderModel may reach Ready just before the positioner has rows;
+            // wait briefly, then refresh overflow/scroll bindings and re-snap.
+            if (view && view.status === Folder.FolderModel.Ready) readyBumpTimer.restart();
+        }
     }
     Repeater {
         model: gates
@@ -765,7 +927,10 @@ Item {
 
             readonly property int cols: gateLayer.geomFor(modelData).cols
             readonly property int rows: gateLayer.geomFor(modelData).rows
-            readonly property int validCount: gateLayer.validIconCount(modelData)
+            readonly property int validCount: {
+                const rev = gateLayer.modelRevision;
+                return gateLayer.validIconCount(modelData);
+            }
             readonly property bool hasScroll: cols > 0 && rows > 0
                 && validCount > cols * rows
             readonly property int maxScrollRow: hasScroll ? gateLayer.maxScrollRowFor(modelData) : 0
@@ -1057,30 +1222,6 @@ Item {
                 }
             }
 
-            // Scrollbar thumb (chrome layer, non-interactive; wheel scrolls).
-            Rectangle {
-                visible: gateLayer.layerMode === "chrome" && gateItem.hasScroll
-                anchors.right: parent.right
-                anchors.rightMargin: 3
-                y: 3 + gateItem.scrollBarY
-                width: 4
-                height: Math.min(gateItem.height - 6, Math.max(0, gateItem.scrollBarH))
-                radius: 2
-                color: Qt.rgba(1, 1, 1, 0.65)
-                z: 20
-            }
-
-            // Wheel over the gate body scrolls one row when overflowing.
-            WheelHandler {
-                enabled: gateLayer.layerMode === "chrome" && gateItem.hasScroll
-                onWheel: event => {
-                    const dy = event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y;
-                    if (dy === 0) return;
-                    gateLayer.scrollGate(gateItem.index, dy > 0 ? -1 : 1);
-                    event.accepted = true;
-                }
-            }
-
             // Reusable resize logic for all four corners and edges.
             QtObject {
                 id: resizeState
@@ -1177,7 +1318,6 @@ Item {
                         }
                     }
 
-                    console.log("GATES_RESIZE", gateItem.index, nx, ny, nw, nh);
                     gateLayer.commitModel(gateItem.index,
                         {"x": nx, "y": ny, "w": nw, "h": nh});
                     gateItem.x = nx; gateItem.y = ny;
@@ -1419,70 +1559,114 @@ Item {
                     onTriggered: gateLayer.toggleQuickHide()
                 }
                 QQC2.MenuSeparator {}
-                QQC2.Menu {
-                    title: "Resize…"
-                    enabled: !gateItem.isLocked
-                    QQC2.MenuItem {
-                        text: "Wider (+1 column)"
-                        onTriggered: {
-                            const cw = gateLayer.view ? gateLayer.view.cellWidth : 112;
-                            gateLayer.commitModel(gateItem.index,
-                                {"w": Math.min(gateLayer.width - gateItem.x, gateItem.width + cw)});
-                            gateLayer.scheduleSnap();
-                        }
-                    }
-                    QQC2.MenuItem {
-                        text: "Narrower (-1 column)"
-                        onTriggered: {
-                            const cw = gateLayer.view ? gateLayer.view.cellWidth : 112;
-                            gateLayer.commitModel(gateItem.index, {"w": Math.max(cw * 2, gateItem.width - cw)});
-                            gateLayer.scheduleSnap();
-                        }
-                    }
-                    QQC2.MenuItem {
-                        text: "Taller (+1 row)"
-                        onTriggered: {
-                            const ch = gateLayer.view ? gateLayer.view.cellHeight : 123;
-                            gateLayer.commitModel(gateItem.index,
-                                {"h": Math.min(gateLayer.height - gateItem.y, gateItem.height + ch)});
-                            gateLayer.scheduleSnap();
-                        }
-                    }
-                    QQC2.MenuItem {
-                        text: "Shorter (-1 row)"
-                        onTriggered: {
-                            const ch = gateLayer.view ? gateLayer.view.cellHeight : 123;
-                            gateLayer.commitModel(gateItem.index, {"h": Math.max(ch * 2, gateItem.height - ch)});
-                            gateLayer.scheduleSnap();
-                        }
-                    }
-                }
-                QQC2.Menu {
-                    id: addIconMenu
-                    title: "Add desktop icon…"
-                    onAboutToShow: gateLayer.refreshIconEntries()
-                    QQC2.MenuItem {
-                        visible: gateLayer.iconEntries.length === 0
-                        enabled: false
-                        text: "No desktop icons found"
-                    }
-                    Repeater {
-                        model: gateLayer.iconEntries
-                        QQC2.MenuItem {
-                            required property var modelData
-                            text: modelData.label
-                            onTriggered: gateLayer.addIconToGate(gateItem.index, modelData.url)
-                        }
-                    }
-                }
-                QQC2.MenuItem {
-                    text: "Snap icons here"
-                    onTriggered: gateLayer.snapIcons()
-                }
-                QQC2.MenuSeparator {}
                 QQC2.MenuItem {
                     text: "Remove gate"
                     onTriggered: gateLayer.removeGate(gateItem.index)
+                }
+            }
+
+            // Gate scrolling lives at the very top of the chrome layer so
+            // bodyMouse and resize grips never swallow wheel/button input.
+            // Overflow icons stay hidden inside the gate and are paged in here.
+            MouseArea {
+                id: scrollOverlay
+                objectName: "scrollOverlay"
+                visible: gateLayer.layerMode === "chrome" && gateItem.hasScroll
+                acceptedButtons: Qt.NoButton
+                hoverEnabled: true
+                anchors.fill: parent
+                z: 100
+                enabled: visible
+
+                onWheel: wheel => {
+                    const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y;
+                    if (dy === 0) return;
+                    gateLayer.scrollGate(gateItem.index, dy > 0 ? -1 : 1);
+                    wheel.accepted = true;
+                }
+
+                Rectangle {
+                    id: scrollTrack
+                    objectName: "scrollTrack"
+                    anchors { right: parent.right; rightMargin: 2; top: parent.top; bottom: parent.bottom }
+                    width: 14
+                    color: Qt.rgba(0, 0, 0, 0.32)
+                    radius: 3
+
+                    MouseArea {
+                        id: scrollTrackMouse
+                        anchors.fill: parent
+                        z: 2
+                        property bool thumbDrag: false
+                        property real grabOffset: 0
+
+                        function applyThumbY(thumbTop) {
+                            const topH = 16;
+                            const botH = 16;
+                            const travel = Math.max(1, parent.height - topH - botH - scrollThumb.height);
+                            const frac = Math.max(0, Math.min(1, (thumbTop - topH) / travel));
+                            const row = Math.round(frac * gateItem.maxScrollRow);
+                            if (row !== gateItem.scrollRow) {
+                                gateLayer.commitModel(gateItem.index, {"scrollRow": row});
+                                gateLayer.scheduleSnap();
+                            }
+                        }
+
+                        onWheel: wheel => {
+                            const dy = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y;
+                            if (dy !== 0) {
+                                gateLayer.scrollGate(gateItem.index, dy > 0 ? -1 : 1);
+                                wheel.accepted = true;
+                            }
+                        }
+                        onPressed: mouse => {
+                            mouse.accepted = true;
+                            const topH = 16;
+                            const botH = 16;
+                            if (mouse.y < topH) {
+                                gateLayer.scrollGate(gateItem.index, -1);
+                            } else if (mouse.y > parent.height - botH) {
+                                gateLayer.scrollGate(gateItem.index, 1);
+                            } else if (mouse.y >= scrollThumb.y && mouse.y <= scrollThumb.y + scrollThumb.height) {
+                                thumbDrag = true;
+                                grabOffset = mouse.y - scrollThumb.y;
+                            } else {
+                                applyThumbY(mouse.y - scrollThumb.height / 2);
+                            }
+                        }
+                        onPositionChanged: mouse => {
+                            if (pressed && thumbDrag) applyThumbY(mouse.y - grabOffset);
+                        }
+                        onReleased: thumbDrag = false
+                        onCanceled: thumbDrag = false
+                    }
+
+                    Text {
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
+                        y: 1
+                        text: "▲"
+                        font.pixelSize: 8
+                        color: gateItem.scrollRow > 0 ? "white" : Qt.rgba(1, 1, 1, 0.35)
+                    }
+                    Text {
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
+                        y: -1
+                        text: "▼"
+                        font.pixelSize: 8
+                        color: gateItem.scrollRow < gateItem.maxScrollRow ? "white" : Qt.rgba(1, 1, 1, 0.35)
+                    }
+                    Rectangle {
+                        id: scrollThumb
+                        anchors.right: parent.right
+                        anchors.rightMargin: 2
+                        y: 16 + (parent.height - 32 - height) * (gateItem.maxScrollRow > 0
+                            ? gateItem.scrollRow / gateItem.maxScrollRow : 0)
+                        width: 5
+                        height: Math.max(16, Math.min(parent.height - 32,
+                            (parent.height - 32) * gateItem.rows / Math.max(1, Math.ceil(gateItem.validCount / Math.max(1, gateItem.cols)))))
+                        radius: 2
+                        color: Qt.rgba(1, 1, 1, 0.8)
+                    }
                 }
             }
         }

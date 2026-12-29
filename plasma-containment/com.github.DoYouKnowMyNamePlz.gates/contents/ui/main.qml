@@ -254,6 +254,9 @@ ContainmentItem {
         }
 
         onDragMove: event => {
+            if (folderViewLayer.view && folderViewLayer.view.dragging) {
+                gateChrome.liveDragOver(event.x, event.y, event.mimeData.urls);
+            }
             // TODO: We should reject drag moves onto file items that don't accept drops
             // (cf. QAbstractItemModel::flags() here, but DeclarativeDropArea currently
             // is currently incapable of rejecting drag events.
@@ -272,6 +275,7 @@ ContainmentItem {
         }
 
         onDragLeave: event => {
+            gateChrome.cancelLiveDrag();
             // Cancel autoscroll.
             if (root.isFolder) {
                 handleDragEnd(folderViewLayer.view);
@@ -524,15 +528,16 @@ ContainmentItem {
                     f.locked === true && urls.some(u => gateChrome.gateHasIcon(f, u)));
                 const reorderLocked = target >= 0 && gateChrome.gates[target].locked === true
                     && urls.some(u => gateChrome.gateHasIcon(gateChrome.gates[target], u));
-                console.log("GATES_MOVE urls=" + urls.length + " cell=" + cell
-                    + " pt=" + Math.round(ptRaw.x) + "," + Math.round(ptRaw.y)
-                    + " target=" + target + " fromLocked=" + fromLocked
-                    + " reorderLocked=" + reorderLocked);
                 if (fromLocked || reorderLocked) {
                     folderViewLayer.view.revertMoves(moves);
                     return;
                 }
-                gateChrome.assignDroppedIcons(urls, ptRaw.x, ptRaw.y, target);
+                if (!gateChrome.finishLiveDrag(urls, target)) {
+                    if (target >= 0 && urls.length) {
+                        gateChrome.reorderFromCells(urls, ptRaw.x, ptRaw.y, target);
+                    }
+                    gateChrome.assignDroppedIcons(urls, ptRaw.x, ptRaw.y, target);
+                }
             }
         }
 
@@ -558,12 +563,6 @@ ContainmentItem {
                     Math.max(0, dropArea.height - h - topInset) / 2 / ch) * ch;
                 gateLayer.addGate(x, y, w, h);
             }
-        }
-        PlasmaCore.Action {
-            id: snapIconsAction
-            text: "Snap icons into gates"
-            icon.name: "view-grid"
-            onTriggered: gateLayer.snapIcons()
         }
         PlasmaCore.Action {
             id: quickHideAction
@@ -615,7 +614,7 @@ ContainmentItem {
             }
 
             Plasmoid.setInternalAction("configure", configAction)
-            Plasmoid.contextualActions.push(newGateAction, snapIconsAction, quickHideAction,
+            Plasmoid.contextualActions.push(newGateAction, quickHideAction,
                 rmGate0, rmGate1, rmGate2, rmGate3, rmGate4, rmGate5);
         }
     }

@@ -27,12 +27,10 @@ Created by DoYouKnowMyNamePlz (Derp).
   - Drag a gate by its title bar; it snaps to Plasma's icon grid.
   - Resize from any corner or edge.
   - Sizes snap to whole columns and rows so icons line up.
-  - Use the gate menu → Resize… for ±1 column/row.
 
 **Icons belong to their gate**
   - Drag icons from the desktop or between gates.
   - Icons lay out left → right, wrap down, and stay at the top of the gate.
-  - Right click a gate → "Add desktop icon" to assign icons without dragging.
 
 **Gate menu (right click title bar or empty gate area)**
   - Rename
@@ -40,8 +38,7 @@ Created by DoYouKnowMyNamePlz (Derp).
   - Opacity from 1% to 100%
   - Hide title / Show title
   - Lock / unlock
-  - Resize ± column/row
-  - Add desktop icon, Snap icons, Remove gate
+  - Remove gate
 
 **Desktop menu**
   - New Gate, Snap icons into gates, Quick Hide/Show, Remove Gate
@@ -69,8 +66,8 @@ cd Gates
 
 From a release archive:
 ```bash
-tar -xzf gates-kde-0.2.2.tar.gz
-cd gates-kde-0.2.2
+tar -xzf gates-kde-0.2.3.tar.gz
+cd gates-kde-0.2.3
 ./install.sh
 ```
 
@@ -78,15 +75,15 @@ cd gates-kde-0.2.2
 
 Manual KPackage install (run from the extracted source archive):
 ```bash
-kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates-0.2.2.kpackage.tar.gz
+kpackagetool6 --type Plasma/Applet --install com.github.DoYouKnowMyNamePlz.gates-0.2.3.kpackage.tar.gz
 ./install.sh --activate
 ```
 
 **How to Use**
 1. Right click empty desktop → New Gate.
 2. Drag the title bar to move, drag any corner or edge to resize.
-3. Drag desktop icons into the gate, or right click the gate → Add desktop icon
-4. Right click the gate title bar to rename, change color/opacity, hide/show the title, lock, resize, snap icons, or remove it.
+3. Drag desktop icons into or between gates — icons shift over to make room, and overflow icons stay inside the gate and scroll with the mouse wheel.
+4. Right click the gate title bar to rename, change color/opacity, hide/show the title, lock, or remove it.
 5. Double click empty desktop to Quick Hide; double-click again to show everything.
 
 Optional starter layout:
@@ -114,8 +111,8 @@ Build release archives:
 ```
 
 Creates in `dist/`:
-- `gates-kde-0.2.2.tar.gz` — full source archive
-- `com.github.DoYouKnowMyNamePlz.gates-0.2.2.kpackage.tar.gz` — KPackage archive
+- `gates-kde-0.2.3.tar.gz` — full source archive
+- `com.github.DoYouKnowMyNamePlz.gates-0.2.3.kpackage.tar.gz` — KPackage archive
 - `SHA256SUMS`
 
 **Credits & license**

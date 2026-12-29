@@ -6,6 +6,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtCore
 import QtQuick.Window
 import Qt5Compat.GraphicalEffects
 
@@ -37,13 +38,43 @@ Item {
     property bool isOnRootView: false
     property bool dragImageBeingGenerated
 
-    function canonUrl(u) {
-        const s = String(u === undefined || u === null ? "" : u);
+    // Must match GateLayer.canonUrl: Plasma's FolderModel reports desktop
+    // entries as `desktop:/Name` while gate configs may contain `file://` URLs.
+    readonly property string desktopFileRoot: {
+        let path = "";
         try {
-            return decodeURIComponent(s);
+            path = String(StandardPaths.writableLocation(StandardPaths.DesktopLocation) || "");
         } catch (e) {
-            return s;
+            path = "";
         }
+        if (!path) return "";
+        let root = path.startsWith("file://") ? path : ("file://" + path);
+        while (root.length > "file:///".length && root.endsWith("/")) root = root.slice(0, -1);
+        return root;
+    }
+
+    function canonUrl(u) {
+        if (u === undefined || u === null) return "";
+        let s = String(u);
+        try {
+            s = decodeURIComponent(s);
+        } catch (e) {}
+        if (s.startsWith("desktop:/")) {
+            let rel = s.slice("desktop:/".length);
+            while (rel.endsWith("/")) rel = rel.slice(0, -1);
+            return "desktop:/" + rel;
+        }
+        const root = desktopFileRoot;
+        if (root && (s === root || s.startsWith(root + "/"))) {
+            let rel = s.slice(root.length);
+            while (rel.startsWith("/")) rel = rel.slice(1);
+            while (rel.endsWith("/")) rel = rel.slice(0, -1);
+            return "desktop:/" + rel;
+        }
+        if (s.startsWith("file://") && s.length > "file:///".length) {
+            while (s.endsWith("/")) s = s.slice(0, -1);
+        }
+        return s;
     }
 
     // Gates overflow paging: hidden icons are parked in free cells and their
